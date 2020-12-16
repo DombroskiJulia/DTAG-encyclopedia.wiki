@@ -45,6 +45,35 @@ version), or you can type pathtool (followed by the return key) in the command w
 the same dialog box. Remember to save the path (with the button at the bottom of the dialog box)
 once you have added the tag tools directories.
 
+## Off-animal data
+
+Tags can detach from animals during deployment but continue recording. This is usually obvious in
+the dive profile - it becomes flat apart from random brief movements due to waves passing. If the
+duration of the off-animal data is short, it won't do any harm. However, if there is a lot of it, it will
+take up unnecessary space in the processed sensor data files and it may also cause problems for the
+automatic calibration algorithms. You can remove off-animal time in each sensor using the
+animaltags tools crop and crop_to. 
+
+But you can also simply remove excess .dtg files from the
+deployment **before you read in the data**. **You shouldn't delete** these unless you are sure they contain
+nothing of interest - even ambient sound levels recorded by a tag floating at the surface could be
+useful. Better is to put them into a sub-directory called off_animal in the deployment directory. Put
+both the .dtg files and all of the associated unpacked files in this sub-directory. To figure out if a
+particular .dtg file was recorded off the animal, do the following:
+
+`X = d3readswv(recdir,prefix,10,'pres',N) % replace N by the number of file you want to test`
+
+`plott(X.x{2}) % the pressure is in the second cell`
+
+If no dives are evident in this and subsequent .dtg files, they are most likely off animal and should
+be moved to the off_animal sub-directory. When you have done this, run:
+
+`clear_cues(depid)`
+
+This forces the software to re-assess how many .dtg files there are the next time you run d3readswv
+or any of the other reader functions.
+
+
 # Reading DTAG-4 sensor data
 
 Before you start, decide on a deployment id and put this in
@@ -163,5 +192,5 @@ If you do this, you may find that the plot doesn't make sense compared to what y
 animal to be doing. Depending on the tag, the depth numbers may be way too small. This is because
 most of the data that comes off the tag is not calibrated. Calibration values need to be applied to 
 each channel of X.x to convert the data into familiar units and this is the topic of Section 4. But first
-you need to organise the metadata for the deployment.
+you need to organise the metadata for the deployment. For this, check the Prep Metadata Page on this Wiki. 
 
