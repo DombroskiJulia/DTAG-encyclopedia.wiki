@@ -49,24 +49,34 @@ than one species matches these two letters, you will be asked to choose which on
 The fields in info will be preset to some relevant metadata. You can edit these fields to give extra information, e.g.,
 
 `info.dephist_deploy_method = 'glue'; % or 'suction cups' if on a whale`
+
 `info.dephist_deploy_locality = 'Husum, Germany';`
+
 `info.project_name = 'UWE';`
+
 
 It may be easiest to make a script for each field trip that will generate an info structure and add all
 the extra fields that will remain the same throughout the trip, e.g.:
 
-info = make_info(depid,'D4',depid(1:2),'sp');
-info.project_name = 'ONR Tag Design';
-info.project_datetime_start = '2018/06/04';
-info.project_datetime_end = '2018/06/10';
-info.dephist_deploy_locality = 'Cape Cod, Massachusetts';
-info.dephist_deploy_method = 'suction cup';
-info.dephist_deploy_location_lat = 41.7; % the approx latitude of the tag deployment
-info.dephist_deploy_location_lon = -69.9; % the approx longitude of the tag deployment
+`info = make_info(depid,'D4',depid(1:2),'sp');`
+
+`info.project_name = 'ONR Tag Design';`
+
+`info.project_datetime_start = '2018/06/04';`
+
+`info.project_datetime_end = '2018/06/10';`
+
+`info.dephist_deploy_locality = 'Cape Cod, Massachusetts';`
+
+`info.dephist_deploy_method = 'suction cup';`
+
+`info.dephist_deploy_location_lat = 41.7; % the approx latitude of the tag deployment`
+
+`info.dephist_deploy_location_lon = -69.9; % the approx longitude of the tag deployment`
 
 To make a script, think of a suitable name, e.g., capecod18_info.m and then do:
 
-edit capecod18_info.m
+`edit capecod18_info.m`
 
 Select 'yes' if a window asks you if you want to create a new file. Copy in the above lines to the edit
 window that opens up. Edit the lines to reflect your information, then save the file. Now can then
@@ -82,19 +92,28 @@ to which you can add more fields. sens_struct is a tool for making a sensor stru
 appropriate for each data type. For many D4 devices, the temperature data is in channel 7 of the
 sensor cell array that is returned by d3readswv or d3readswv_commonfs. So to make a temperature
 sensor structure from the data in this sensor channel, you do:
-T = sens_struct(X.x{7},X.fs(7),depid,'temp');
+
+`T = sens_struct(X.x{7},X.fs(7),depid,'temp');`
+
 For depth data, assuming that the pressure sensor is in channel 8 of X.x, you do:
-P = sens_struct(X.x{8},X.fs(8),depid,'press') ;
+
+`P = sens_struct(X.x{8},X.fs(8),depid,'press');`
+
 For acceleration data and magnetometer data which are usually in channels 1-3 and 4-6,
 respectively, you do:
-A = sens_struct([X.x{1:3}],X.fs(1),depid,'acc') ;
-M = sens_struct([X.x{4:6}],X.fs(4),depid,'mag') ;
+
+`A = sens_struct([X.x{1:3}],X.fs(1),depid,'acc');`
+
+`M = sens_struct([X.x{4:6}],X.fs(4),depid,'mag');`
+
 Note that the order of the sensor channels may change if your tag was recording a different set of
-sensors (e.g., ECG, light). Use d3channames as described above to check.
+sensors (e.g., ECG, light). Use d3channames to check.
+
 To find out what sensor types are supported by sens_struct, just type sens_struct and then the return
 key in the command window. To tell sens_struct that your data corresponds to a particular sensor
 type, you give the first few letters of that sensor type in the last argument to sens_struct, e.g., 'acc'
 for acceleration.
+
 You can find out what is in any of these structures by typing its name and the return key in the
 command window. Do this for P and you will see that it claims that the units are in mH2O (i.e.,
 metres of depth) which is a complete lie! The sensor structure fields are expecting that you will now
