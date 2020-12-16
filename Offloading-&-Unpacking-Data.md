@@ -29,23 +29,23 @@ if that reduces the error count.
 After unpacking, each .dtg file will have generated a number of output files. These vary according
 to the tag type and configuration. The most common file types are:
 
-.bin Snap-shot GPS data in a D4 binary file format.
+**.bin** Snap-shot GPS data in a D4 binary file format.
 
-.swv Movement and other sensor data in a WAV format file.
+**.swv** Movement and other sensor data in a WAV format file.
 
-.wav Audio data in a WAV format file.
+**.wav** Audio data in a WAV format file.
 
-.snr Sonar data in a WAV format file.
+**.snr** Sonar data in a WAV format file.
 
-.ecg ECG data in a WAV format file.
+**.ecg** ECG data in a WAV format file.
 
-.tlog Text (CSV) file containing timing data for two clock sources in the D4. Not used so far.
+**.tlog** Text (CSV) file containing timing data for two clock sources in the D4. Not used so far.
 
-.vlog Text (CSV) file containing the battery voltage as a function of time.
+**.vlog** Text (CSV) file containing the battery voltage as a function of time.
 
-.wavt Text (CSV) file containing timing information for all WAV format data sources.
+**.wavt** Text (CSV) file containing timing information for all WAV format data sources.
 
-.xml XML file containing metadata defining the recording conditions and sensor parameters.
+**.xml** XML file containing metadata defining the recording conditions and sensor parameters.
 
 The number of these files is one reason why the .dtg file is a good choice for archiving - it is much
 safer to store one file than 9. The .dtg file is also a lot smaller because of compression that is used
