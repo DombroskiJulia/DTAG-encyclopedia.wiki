@@ -191,6 +191,213 @@ have all the information you need to plot the raw dive profile:
 If you do this, you may find that the plot doesn't make sense compared to what you expect the
 animal to be doing. Depending on the tag, the depth numbers may be way too small. This is because
 most of the data that comes off the tag is not calibrated. Calibration values need to be applied to 
-each channel of X.x to convert the data into familiar units and this is the topic of Section 4. But first
+each channel of X.x to convert the data into familiar units. But first
 you need to organise the metadata for the deployment. For this, check the Prep Metadata Page on this Wiki. 
 
+_**Making sensor structures**_
+
+As well as the general metadata for a deployment, some sensor-specific metadata is needed with
+each type of sensor data as well, for example defining its units, axes and sampling rate. Sensor data
+and metadata are combined together in a sensor structure that, like info, has a basic set of fields but
+to which you can add more fields. sens_struct is a tool for making a sensor structure that is
+appropriate for each data type. For many D4 devices, the temperature data is in channel 7 of the
+sensor cell array that is returned by d3readswv or d3readswv_commonfs. So to make a temperature
+sensor structure from the data in this sensor channel, you do:
+
+`T = sens_struct(X.x{7},X.fs(7),depid,'temp');`
+
+For depth data, assuming that the pressure sensor is in channel 8 of X.x, you do:
+
+`P = sens_struct(X.x{8},X.fs(8),depid,'press');`
+
+For acceleration data and magnetometer data which are usually in channels 1-3 and 4-6,
+respectively, you do:
+
+`A = sens_struct([X.x{1:3}],X.fs(1),depid,'acc');`
+
+`M = sens_struct([X.x{4:6}],X.fs(4),depid,'mag');`
+
+Note that the order of the sensor channels may change if your tag was recording a different set of
+sensors (e.g., ECG, light). Use d3channames to check.
+
+To find out what sensor types are supported by sens_struct, just type sens_struct and then the return
+key in the command window. To tell sens_struct that your data corresponds to a particular sensor
+type, you give the first few letters of that sensor type in the last argument to sens_struct, e.g., 'acc'
+for acceleration.
+
+You can find out what is in any of these structures by typing its name and the return key in the
+command window. Do this for P and you will see that it claims that the units are in mH2O (i.e.,
+metres of depth) which is a complete lie! The sensor structure fields are expecting that you will now
+calibrate the data, i.e., convert it from the raw tag units to the units that are listed in the structures.
+The advantage of making the sensor structures before applying the calibrations is that now the
+calibration constants will get added to the sensor structures so that all the processing steps you
+apply to each sensor will be recorded.
+
+_**Getting, applying and improving calibration information**_
+
+For D4 tags, the calibration information is stored on the tag itself in a set of information called the
+'attributes' of the tag. The attributes include the capabilities of the tag (e.g., whether it includes a
+GPS) and the calibration information for each sensor and each setting, e.g., for the accelerometer in
+each of the full-scale modes: 8g, 4g, and 2g. When you offload data from the tag, the attributes are
+automatically added to each of the xml files for the deployment. If the attributes have been setup
+correctly in the tag, they should be a good starting point for calibrating the tag data.
+Get the calibration constants for this tag deployment:
+
+`CAL = d4findcal(recdir,depid);`
+
+This will read the attributes of the tag and automatically pick the calibration constants associated
+with the configuration settings that were used for the deployment. The CAL structure contains a 
+field for each of the main sensors in the tag (ECG, light and sonar are not yet included and we have
+different steps for these sensors).
+
+The CAL information has to be applied to each sensor channel separately and this is followed by
+some checks and adjustments that are specific to each sensor type. Follow the order below:
+
+**1.** Temperature
+
+The temperature measurement is internal to the tag and is not very accurate so it cannot be used as
+an ambient temperature measurement without careful calibration (and even then it will lag behind
+the true ambient temperature by many seconds). It is however useful for compensating temperature
+effects in the other sensors. This is why it has to be checked first. The temperature sensor
+calibration may be several degrees off from the true temperature although the scale factor will be
+about right. For most things this doesn't matter but if you want more precise temperature you can
+measure the temperature offset of the sensor in the tag (e.g., by letting the tag record at a known
+temperature) and add it to the calibration using:
+
+`CAL.TEMP.poly(2) = CAL.TEMP.poly(2) + temp_offset; % add your own temperature offset`
+
+Either way, you apply the calibration to the temperature sensor by doing:
+
+`Tc = do_cal(T,CAL.TEMP);`
+
+The data in Tc will now be roughly in the correct units (degrees C).
+
+**2.** Pressure
+
+Pressure sensors tend to drift with temperature so the pressure calibration needs the temperature
+data in order to correct this drift.
+
+`Pc = do_cal(P,CAL.PRESS,'T',Tc) ; % apply cal to the pressure using the calibrated temperature`
+
+Plot the resulting pressure data to check it:
+
+`plott(Pc)`
+
+For aquatic animals, the pressure should be close to 0 when the animal surfaces (surfacings are
+usually obvious in the pressure plot as times when the pressure reaches the fairly flat line that joins
+the highest points). The zero-pressure offset of the sensor is often a little off due to both errors in the
+pressure sensor and temperature sensitivity. There are two tools that you can try to fix the pressure
+data. fix_pressure tries to correct temperature sensitivity and offset assuming that these are constant
+throughout the deployment. It is called like this:
+
+`[Pf,pc] = fix_pressure(Pc,Tc); % Pf is the hopefully 'fixed' pressure sensor structure`
+
+The tool will tell you if it couldn't make a temperature correction, in which case try the next option
+below. If the tool seemed to work, do plott(Pf) to check that the top of the dive profile is flatter and
+closer to 0. If you are content with the result, you need to add the corrections that fix_pressure made
+to the calibration structure in case you want to do the calibration again (e.g., at a different sampling
+rate):
+
+`CAL.PRESS.poly(2)=pc.poly(2); % update the CAL for the pressure sensor offset`
+
+`CAL.PRESS.tcomp=pc.tcomp; % and the temperature compensation`
+
+If Pf still doesn't look correct when the animal surfaces and the '0' pressure seems to be changing
+over time, try the other tool:
+
+`Pf = fix_offset_pressure(Pc,300,400);`
+
+The two numbers 300, and 400 control how fix_offset_pressure searches for potential surfacing
+intervals and these need to be adjusted to match the behaviour of your animal. The first number is
+the search interval in seconds that is used to find surfacings. This should be chosen to be a little
+more than the usual dive duration. The second number controls how quickly the zero-depth offset is
+allowed to change. This should normally be several times larger than the first number (i.e.,
+preventing the offset from changing quickly) unless the plot of Pc suggests that the depth sensor is
+making steps in its zero offset (this could happen if the sensor gets hit or gets some sand wedged on
+to the diaphragm). Plot Pf and adjust the two numbers in fix_offset_pressure up or down as required
+to make the surfacings look reasonable.
+
+_**Saving the results**_
+
+Having already invested some effort into calibrating the sensor data, it is a good idea to start saving
+the results in case Matlab/Octave crashes. There are two things to save: the CAL structure and the
+calibrated sensor structures.
+
+Save the CAL structure to a calibration file for this deployment as follows:
+
+`save([depid,'cal.mat'],'CAL')`
+
+This will make a file called the same as your deployment id but with a 'cal.mat' ending in your
+current working directory. You can retrieve this file later using: 
+
+`CAL=d4findcal(depid);`
+
+To save the sensor data, first make a name for the .nc file that you are going to create. This should
+start with the deployment id and then indicate what is in the file and the sampling rate. There are no
+rules for this but some ideas are here:
+
+**trk** = position data from GPS
+
+**sens5** = sensor data at 5 Hz rate
+
+**p** = depth data only
+
+**pAM25** = pressure, acceleration, magnetometer at 25 Hz
+
+**aud** = clips of audio
+
+Following the name with the sampling rate in Hz is a good idea and it allows you to have multiple
+versions of the data with different sampling rates. If you decide to have an ending 'sens5', you can
+make the full .nc file name like this:
+
+`ncname = [depid,'sens5']`
+
+Use this to make a .nc file with the info structure that you made in Section 3, and the sensor data
+that you have calibrated so far. You can add more data to this file later using add_nc. It is important
+to put info into every .nc file you make for this deployment because it ensures that each file is selfcontained with all of the deployment metadata.
+
+`save_nc(ncname,info,Tc,Pf);`
+
+Note: Use Pc in the line above if the initial calibration was fine and you didn't need to run the
+correction tools. 
+
+_**Acceleration**_
+
+The accelerometers in D4 tags tend to vary a little in sensitivity and offset but don't seem to be very
+temperature sensitive. Fortunately, the constant gravitional field strength makes it straightforward to
+infer the sensitivity and offset of each sensor axis of an accelerometer. auto_cal_acc takes the
+existing calibration and automatically tries to improve it based on the data. This function first gives
+you the option of selecting a sub-section of the full data: If the deployment includes a lot of time
+when the animal is at the surface or hauled out, or when the tag is off the animal, this doesn't
+provide useful information for the automatic calibration procedure. Use the mouse and the 's' and 'e'
+keys on the plot to select a data section that represents relatively active behaviour (this should
+encompass a lot of the deployment - if you just select one dive, the calibration may only be good for
+that dive). When you have selected the data on which to focus, press the 'q' key and auto_cal_acc
+will try to improve the calibration reporting the resulting improvement in terms of how far the
+accelerometer data is from the gravitational field. A small percentage is better and **values around 2%**
+or lower are very acceptable.
+
+`[AA,ac] = auto_cal_acc(A,CAL.ACC);`
+
+Use `plot(check_AM(AA))` to make sure that the calibration looks good. Well-calibrated
+accelerometer data should give a f**luffy but flat line in this plot**. The fluffiness comes from specific
+acceleration, i.e., moments when the animal is accelerating or decelerating. If you zoom into times
+when there isn't much specific acceleration, the plot should be pretty close to a flat line at 9.8 m/s2.
+
+If this looks good, save the improved calibration:
+
+`CAL.ACC = ac;`
+
+The calibrated acceleration, AA, is not yet correct because it doesn't account for how the sensor is
+oriented in the tag. auto_cal_acc works in the sensor frame (i.e., with respect to how the
+manufacturer of the sensors defines its x, y and z axes), not the tag frame, because it is trying to
+figure out how to correct each axis of the sensor. To apply the calibration and convert the sensor
+axes to the tag axes do this:
+
+`Ac = do_cal(A,CAL.ACC) ; % Ac is now in the tag frame`
+
+Finally, add Ac to the .nc file and update the calibration file with the new calibrations:
+
+`add_nc(ncname,Ac);`
+
+`save([depid,'cal.mat'],'CAL')`
