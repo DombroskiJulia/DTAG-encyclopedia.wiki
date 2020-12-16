@@ -15,6 +15,14 @@ technology, not just a user. But the benefits are that you get to use something 
 that you trust the results because you have invested time in learning how to check them.
 
 # **CALIBRATING D4 DATA**
+
+The quality of the calibration information in the tag depends on you. Before using a tag in the field,
+you should do the usual flips to check the accelerometers and magnetometers. You should also
+lower the tag into water for a few metres using a measured string to check the pressure sensor.
+These tests should all be done with the configuration settings (e.g., depth and accelerometer ranges)
+that you are planning to use in the field. Check the data from these tests using the steps here to
+make sure that you get reasonable answers.
+
 ## Name conventions
 
 If you are working with a new dataset, pick an appropriate deployment id for your dataset. 
@@ -399,5 +407,57 @@ axes to the tag axes do this:
 Finally, add Ac to the .nc file and update the calibration file with the new calibrations:
 
 `add_nc(ncname,Ac);`
+
+`save([depid,'cal.mat'],'CAL')`
+
+_**Magnetometer**_
+
+The magnetometers used in D4 tags are sensitive to temperature and can drift over time. Magnetic
+field measurements can also be affected by metallic parts in the tag either warping the flux lines (a
+so-called 'soft iron' effect) or having a small magnetic field of their own (called a 'hard-iron' effect)
+due, for example, to being near a permanent magnet at some time. This combination of factors
+makes magnetometers more prone to error than accelerometers and makes data-driven calibration
+essential: The calibration constants you get when you calibrate an accelerometer by doing the flips
+might be good for several deployments, but they will likely only serve as a starting point for
+calibrating the magnetometer.
+
+Fortunately, as with the accelerometer, the locally-constant magnetic field strength makes it
+straightforward to infer the sensitivity, offset and temperature sensitivity of each sensor axis of a
+magnetometer. This is no longer so simple if the magnetic field strength changes over the course of
+the deployment because the animal travels a long distance (see below for more on how to deal with
+magnetometer data in long deployments). For short (e.g., < 2 day) deployments, you need to first 
+determine the magnetic field strength for the area in which the animal was tagged. The [NCEI Geomagnetic Calculators](https://www.ngdc.noaa.gov/geomag/calculators/magcalc.shtml?useFullSite=true) are a good resource for this. The field strength needs to be in
+micro-Teslas (µT) and should be a value between 20 and 80. You don't need a very accurate value
+for magnetometer calibration so the magnetic field map included in the docs directory of the
+d3matlab tools may be good enough.
+
+auto_cal_mag takes the existing calibration and automatically tries to improve it based on the
+magnetometer data, the local field strength, and the tag temperature (the Tc that you calibrated
+earlier). As with auto_cal_acc, you have the option of selecting a sub-section of the full data to
+exclude time when the animal is at the surface or hauled out, or when the tag is off the animal. Use
+the mouse and the 's' and 'e' keys on the plot to select an extensive data section that represents
+relatively active behaviour. When you have selected, press the 'q' key. auto_cal_mag will then try to
+improve the calibration and will report the resulting improvement in terms of how far the
+magnetometer data deviates from the local field strength. **A small percentage is better and values**
+**around 2% or lower are good.**
+
+`[MM,mc] = auto_cal_mag(M,CAL.MAG,field,Tc);`
+
+Use `plot(check_AM(MM))` to make sure that the calibration looks good. Well-calibrated
+magnetometer data should give a **flat line in this plot with a little fluffiness**. The fluffiness comes
+from rapid changes in orientation. If you zoom in, the plot should be a fairly flat line at the field
+strength in µT with occasional small deviations. If this looks good, save the improved calibration:
+
+`CAL.MAG = mc;`
+
+As with acceleration, the calibrated magnetometer data, MM, is not yet correct because it doesn't
+account for how the sensor is oriented in the tag: auto_cal_mag works in the sensor frame not the
+tag frame. To apply the calibration and convert the sensor axes to the tag axes do this:
+
+`Mc = do_cal(M,CAL.MAG) ; % Ac is now in the tag frame`
+
+Finally, add Mc to the .nc file and save the updated calibration file:
+
+`add_nc(ncname,Mc);`
 
 `save([depid,'cal.mat'],'CAL')`
