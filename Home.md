@@ -1,4 +1,4 @@
-# Welcome to the BABEL-DTAG wiki!
+# Welcome to Julia's DTAG wiki!
 
 This wiki is designed to give BABEL members an understanding of the steps required for an ideal DTAG deployment and the processes required to offload all data and turn it into a calibrated and workeable data packet that can be freely used for subsequent analyses.
 
