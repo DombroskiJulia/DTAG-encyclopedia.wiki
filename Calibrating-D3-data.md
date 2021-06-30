@@ -108,6 +108,8 @@ PTC 2nd order fit coefficients: do not need to worry about those numbers.
 PTC 2nd order fitting error: the depth in meters RMS error in the selected points. Optimal
 values should be 0-20 cm. If bigger RMS errors are obtained, redo the calpressure. 
 
+To either accept, re-do calibration or quit you must type y, r or q whilst still having the figure window open and active. Keep the cursor inside the figure bounds. 
+
 **5.** Optimize the acceleration calibration:
 
 `[A,CAL,fs] = d3calacc(X,CAL,'full',min_depth) ;`
